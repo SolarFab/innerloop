@@ -4,7 +4,6 @@
 monitor, your Apple Watch and a photo of your lunch into one feedback loop — then puts an
 agent on top that tells you, in plain language, *why your numbers move*.
 
-🌐 **Landing:** [innerloop-health.vercel.app](https://innerloop-health.vercel.app)
 🛠 **Build your own:** [SETUP.md](setup/SETUP.md) — it's open source.
 
 ## What it does

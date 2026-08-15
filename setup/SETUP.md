@@ -60,21 +60,31 @@ This is where every glucose reading, meal and health metric is stored. We'll use
    Leave everything else default. Click **Create**.
 3. You'll land on the project dashboard. On the left, open **SQL Editor**.
 4. Open the file [`schema.sql`](schema.sql) from this repo, **copy everything**, paste it into
-   the SQL editor, and click **Run**. This creates the three tables that hold your data. You
-   should see "Success". (You just built your database — that's it.)
+   the SQL editor, and click **Run**. This creates the tables that hold your data, plus the
+   read-only `dashboard_ro` user the website will use. You should see "Success". (You just built
+   your database — that's it.)
 5. **Get your connection details.** On the left, click **Connect** (or "Connection Details"):
    - Copy the **connection string** (starts with `postgresql://…`). Paste it into your `.env` as
      `NEON_OWNER_CONN` — this is the "full access" key; keep it private.
    - Neon also gives you a **"SQL over HTTP"** endpoint that looks like
      `https://…​.neon.tech/sql`. Paste that as `NEON_SQL_URL`. (If you don't see it, it's your
      host with `/sql` on the end — the guide's `.env.example` shows the shape.)
-6. **Make a read-only key for the website (recommended, 2 min).** Back in the SQL Editor, paste
-   and run the commented block at the bottom of `schema.sql` (remove the `--` at the start of
-   each line first), replacing `change_me` with a password you choose. This creates a `dashboard_ro`
-   user that can only *read*. Build its connection string by copying `NEON_OWNER_CONN` and swapping
-   the username/password for `dashboard_ro` and your chosen password. Save it as `NEON_CONN`.
-   *(Why: the public dashboard uses this read-only key, so even if someone pokes at it, they can't
-   change or delete your data.)*
+6. **Make a read-only key for the website — required, 2 min.** Section 5 of `schema.sql` (which
+   you just ran) created a `dashboard_ro` user that can only *read*, using the password
+   `change_me`. Change it now to a password you choose:
+
+   ```sql
+   ALTER USER dashboard_ro WITH PASSWORD 'your-strong-password-here';
+   ```
+
+   Then build its connection string by copying `NEON_OWNER_CONN` and swapping the username and
+   password for `dashboard_ro` and yours. Save it as `NEON_CONN`.
+
+   > ⚠️ **Don't skip this and don't put `NEON_OWNER_CONN` in `NEON_CONN`.** The dashboard exposes
+   > an endpoint that runs SQL sent from the browser. The read-only role is what makes that safe:
+   > with it, the worst anyone behind your login can do is read. With the owner key, they could
+   > delete everything. Verify it worked by running `DELETE FROM mahlzeiten WHERE id = -1;` as
+   > `dashboard_ro` — it must fail with "permission denied".
 
 ✅ **You now have a database.** Nothing is in it yet — the next parts fill it.
 
@@ -211,14 +221,23 @@ This puts the good-looking dark dashboard online, protected by a login.
    - `NEON_CONN` — your **read-only** connection string (the `dashboard_ro` one).
    - `BASIC_AUTH_USER` and `BASIC_AUTH_PASS` — invent a username and a strong password. This is the
      login for your dashboard.
-4. Click **Redeploy** so the new settings take effect.
+4. Click **Redeploy** so the new settings take effect. (Environment variables never reach a
+   deployment that is already running — if you skip this, nothing changes.)
 5. Open your Vercel URL. Your browser will pop up a **username/password box** — enter the two you
    just set. You should see your dashboard with your data. Add it to your phone's home screen to
    use it like an app.
+6. **Check the lock actually holds.** Run this, replacing the host with yours:
 
-*(How the login works, for the curious: a small file `middleware.js` asks for the username/password
-on every page, and `api/query.js` only ever runs read-only lookups — so your health data stays
-private and can't be changed from the web.)*
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST https://YOUR-APP.vercel.app/api/query -H 'Content-Type: application/json' -d '{"query":"select 1"}'
+   ```
+
+   It must print `401`. Anything else means the login wall isn't covering the API and your data
+   is readable by anyone with the URL — stop and fix it before going further.
+
+*(How the login works, for the curious: `middleware.js` asks for the username/password on every
+route including `/api/query`, and that endpoint refuses anything that isn't a single read — with
+the `dashboard_ro` role as the real backstop. Two independent layers, either of which would do.)*
 
 ---
 
@@ -259,8 +278,14 @@ The best debugging tool is n8n's **Executions** tab: it shows every run, which b
 ## Notes
 
 - **Security:** never share or publish your `.env`, your connection strings, tokens, LibreLinkUp
-  password, or the Account-Id. This repo only ever contains placeholders. If a secret ever leaks,
-  change it immediately.
+  password, or the Account-Id. The files in this repo contain only placeholders — but that is a
+  property you have to maintain in *your* copy, and it is easy to lose. Two things that bite:
+  - **Deleting a secret from a file doesn't remove it from git.** It stays in the history of every
+    commit that had it, and on a public repo anyone can read it. Rotating the credential is the
+    only real fix; scrubbing files is not.
+  - **Store credentials in n8n Credentials, not in node fields.** n8n never includes credential
+    values in workflow exports, so a workflow you export stays clean by construction. A connection
+    string typed into an HTTP Request header is part of the workflow JSON and ships with it.
 - **Supabase instead of Neon:** create a Supabase project, run `schema.sql` in its SQL editor, and
   use its connection details in the same env variables. The workflows just send SQL, so any Postgres
   works.
