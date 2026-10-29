@@ -1,6 +1,6 @@
 // HTTP Basic Auth login wall for the Innerloop dashboard (Vercel Edge Middleware).
 // Credentials live in the BASIC_AUTH_USER / BASIC_AUTH_PASS env vars.
-export const config = { matcher: '/((?!favicon.ico).*)' };
+export const config = { matcher: '/((?!favicon.ico|icons/).*)' };
 
 export default function middleware(request) {
   const USER = process.env.BASIC_AUTH_USER;
