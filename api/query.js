@@ -3,7 +3,7 @@ export const config = { runtime: 'edge' };
 // Credentials come from Vercel env vars — nothing hardcoded.
 //   NEON_URL  = Neon SQL-over-HTTP endpoint
 //   NEON_CONN = connection string of the read-only role (dashboard_ro)
-// Page + API access is gated by HTTP Basic Auth in middleware.js.
+// No login wall: page and API are publicly reachable (middleware.js removed).
 
 const ALLOWED_ORIGIN = 'https://bloodbuddie.vercel.app';
 function cors() {
